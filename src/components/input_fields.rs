@@ -88,7 +88,11 @@ impl PathInput {
     }
 
     pub fn result(self) -> PathBuf {
-        self.input.current().path.clone()
+        self.input
+            .current()
+            .and_then(|f| Some(&f.path))
+            .unwrap_or(self.input.cwd())
+            .clone()
     }
     pub fn render(&mut self, label: &str, selected: bool, area: Rect, buf: &mut Buffer) {
         let mut block = Block::bordered()
@@ -107,7 +111,10 @@ impl PathInput {
             }
             _ => {
                 block = block.title_bottom(Line::raw("[Enter: Select]").right_aligned());
-                self.input.current().path.to_string_lossy()
+                self.input
+                    .current()
+                    .and_then(|f| Some(f.path.to_string_lossy()))
+                    .unwrap_or(self.input.cwd().to_string_lossy())
             }
         };
 
@@ -143,6 +150,7 @@ impl PathInput {
             FileExplorerBuilder::default().working_dir(selected_path.clone())
         }
         .theme(explorer_theme())
+        .show_parent(false)
         .build();
         if let Ok(explorer) = fe {
             PathInput {
@@ -153,6 +161,7 @@ impl PathInput {
         } else {
             PathInput {
                 input: FileExplorerBuilder::default()
+                    .show_parent(false)
                     .build()
                     .expect("Current directory could not be listed."),
                 original: selected_path,
