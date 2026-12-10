@@ -1,15 +1,15 @@
 use ratatui::widgets::ListState;
 
+use crate::components::{self};
 use crate::config::{Category, Project};
-use crate::editor::{self};
 
 #[derive(Debug, Default)]
 pub enum EditMode {
     #[default]
     ProjectView,
     EditFilter,
-    EditingProject(editor::ProjectEditor),
-    CreatingProject(editor::ProjectEditor),
+    EditingProject(components::ProjectEditor),
+    CreatingProject(components::ProjectEditor),
 }
 
 #[derive(Clone, Copy)]

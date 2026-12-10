@@ -1,11 +1,15 @@
-use crate::cli;
-use crate::config::{Config, Settings};
-use crate::event::{AppEvent, Event, EventHandler};
+use std::io::Stderr;
 
-use crate::datamodel::ProjectListView;
+use crate::cli;
+use crate::config::Config;
+use crate::event::{AppEvent, Event, EventHandler};
+use crate::ui::settings::SettingsView;
+
+use crate::projectlist::ProjectListView;
 use clap::Parser;
-use ratatui::DefaultTerminal;
+use ratatui::Terminal;
 use ratatui::crossterm::event::KeyEvent;
+use ratatui::prelude::CrosstermBackend;
 
 /// Application.
 #[derive(Debug)]
@@ -16,7 +20,8 @@ pub struct App {
     pub tab: Tab,
     pub popups: Vec<Popup>,
     pub projects: ProjectListView,
-    pub settings: Settings,
+    // pub settings: Settings,
+    pub settings: SettingsView,
 }
 
 #[derive(Debug, Default)]
@@ -32,11 +37,39 @@ pub enum Popup {
     Error(String),
 }
 
-#[derive(Debug)]
+#[derive(Debug, Clone, Copy)]
 pub enum Tab {
     Projects,
     Templates,
     Settings,
+}
+
+impl Tab {
+    pub const ALL: [Tab; 3] = [Tab::Projects, Tab::Templates, Tab::Settings];
+    pub fn index(self) -> usize {
+        self as usize
+    }
+    pub fn title(self) -> &'static str {
+        match self {
+            Tab::Projects => "Projects",
+            Tab::Templates => "Templates",
+            Tab::Settings => "Settings",
+        }
+    }
+    pub fn next(self) -> Tab {
+        match self {
+            Tab::Projects => Tab::Settings,
+            Tab::Templates => Tab::Settings,
+            Tab::Settings => Tab::Projects,
+        }
+    }
+    pub fn prev(self) -> Tab {
+        match self {
+            Tab::Projects => Tab::Settings,
+            Tab::Templates => Tab::Projects,
+            Tab::Settings => Tab::Projects,
+        }
+    }
 }
 
 impl App {
@@ -53,19 +86,22 @@ impl App {
             tab: Tab::Projects,
             popups: Vec::new(),
             projects: ProjectListView::new(categories),
-            settings,
+            settings: SettingsView::new(settings),
         })
     }
     pub fn save(&self) -> color_eyre::Result<()> {
         let cfg = Config {
             categories: self.projects.categories.clone(),
-            settings: self.settings.clone(),
+            settings: self.settings.data.clone(),
         };
         cfg.save()?;
         Ok(())
     }
 
-    pub fn run(mut self, mut terminal: DefaultTerminal) -> color_eyre::Result<Option<String>> {
+    pub fn run(
+        mut self,
+        mut terminal: Terminal<CrosstermBackend<Stderr>>,
+    ) -> color_eyre::Result<Option<String>> {
         while matches!(self.state, AppState::Running) {
             terminal.draw(|frame| frame.render_widget(&mut self, frame.area()))?;
             self.handle_events()?;
@@ -89,7 +125,6 @@ impl App {
                 _ => {}
             },
             Event::App(app_event) => match app_event {
-                // TODO Fix this:
                 AppEvent::Quit => self.state = AppState::Exit,
                 AppEvent::QuitWithSelected => {
                     if let Some((_, p)) = self.projects.get_from_rendered() {
@@ -101,7 +136,8 @@ impl App {
                 AppEvent::Save => self.save().unwrap_or_else(|e| {
                     self.error_popup(e);
                 }),
-                _ => {}
+                AppEvent::NextTab => self.tab = self.tab.next(),
+                AppEvent::PrevTab => self.tab = self.tab.prev(),
             },
         }
         Ok(())
@@ -110,21 +146,21 @@ impl App {
     pub fn handle_key_event(&mut self, key_event: KeyEvent) -> color_eyre::Result<()> {
         if !self.popups.is_empty() {
             self.popups.pop();
+            return Ok(());
         }
-        match &mut self.tab {
-            Tab::Projects => {
-                if let Some(e) = self
-                    .projects
-                    .handle_key_event(key_event, &self.settings)
-                    .unwrap_or_else(|e| {
-                        self.error_popup(e);
-                        None
-                    })
-                {
-                    self.events.send(e);
-                }
-            }
-            _ => {}
+
+        if let Some(event) = match &mut self.tab {
+            Tab::Projects => self
+                .projects
+                .handle_key_event(key_event, &self.settings.data),
+            Tab::Settings => self.settings.handle_key_event(key_event),
+            Tab::Templates => todo!("TODO: implement tabs"),
+        }
+        .unwrap_or_else(|err| {
+            self.error_popup(err);
+            None
+        }) {
+            self.events.send(event);
         }
         Ok(())
     }

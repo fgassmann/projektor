@@ -13,10 +13,10 @@ use ratatui::{
     },
 };
 
+use crate::components::{self, EditorEvent};
 use crate::config::Settings;
-use crate::datamodel::{EditMode, Entry, ProjectListView};
-use crate::editor::{self, EditorEvent};
 use crate::event::AppEvent;
+use crate::projectlist::{EditMode, Entry, ProjectListView};
 use crate::utils::{THEME, render_title};
 
 impl Widget for &mut ProjectListView {
@@ -206,13 +206,13 @@ impl ProjectListView {
 
     fn edit_project(&mut self) -> color_eyre::Result<()> {
         if let Some(p) = self.get_from_rendered() {
-            self.mode = EditMode::EditingProject(editor::ProjectEditor::from(p))
+            self.mode = EditMode::EditingProject(components::ProjectEditor::from(p))
         } else {
             return Err(eyre!("Nothing Selected"));
         }
         Ok(())
     }
     fn new_project(&mut self, settings: &Settings) {
-        self.mode = EditMode::CreatingProject(editor::ProjectEditor::new(settings))
+        self.mode = EditMode::CreatingProject(components::ProjectEditor::new(settings))
     }
 }

@@ -18,6 +18,7 @@ pub struct Config {
 #[serde(rename_all = "PascalCase")]
 pub struct Settings {
     pub default_folder: Option<PathBuf>,
+    pub template_folder: Option<PathBuf>,
     #[serde(skip)]
     pub config_path: PathBuf,
 }
@@ -86,6 +87,7 @@ impl Config {
                 categories: Vec::new(),
                 settings: Settings {
                     default_folder: None,
+                    template_folder: None,
                     config_path: path,
                 },
             }),
